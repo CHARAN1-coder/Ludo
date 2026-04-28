@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ludo Master - Google Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --google-blue: #1a73e8;
+            --google-red: #ea4335;
+            --google-yellow: #fbbc04;
+            --google-green: #34a853;
+            --bg-color: #f8f9fa;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: 'Google Sans', sans-serif;
+            color: #3c4043;
+            overflow-x: hidden;
+        }
+
+        .ludo-container {
+            max-width: 900px;
+            margin: 20px auto;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 24px;
+            padding: 16px;
+        }
+
+        @media (max-width: 800px) {
+            .ludo-container { grid-template-columns: 1fr; }
+        }
+
+        /* Ludo Board Grid System */
+        .board {
+            aspect-ratio: 1/1;
+            background: white;
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            border: 8px solid #fff;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15);
+            position: relative;
+        }
+
+        .cell {
+            border: 0.5px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Home Bases */
+        .base { grid-column: span 6; grid-row: span 6; padding: 15%; }
+        .base-inner { 
+            width: 100%; height: 100%; border-radius: 12px; 
+            display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+            padding: 10px; gap: 10px; background: rgba(255,255,255,0.3);
+        }
+
+        .red-bg { background-color: var(--google-red); }
+        .blue-bg { background-color: var(--google-blue); }
+        .yellow-bg { background-color: var(--google-yellow); }
+        .green-bg { background-color: var(--google-green); }
+
+        .center { grid-column: 7 / span 3; grid-row: 7 / span 3; background: #fff; position: relative; }
+        .center::after {
+            content: ''; position: absolute; inset: 0;
+            background: conic-gradient(var(--google-green) 0deg 90deg, var(--google-yellow) 90deg 180deg, var(--google-blue) 180deg 270deg, var(--google-red) 270deg 360deg);
+            clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 0 100%);
+        }
+
+        /* Piece Styling */
+        .piece {
+            width: 70%;
+            height: 70%;
+            border-radius: 50%;
+            border: 2px solid rgba(0,0,0,0.1);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            cursor: pointer;
+            z-index: 20;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+        .piece:hover { transform: scale(1.2); }
+        .piece.active-player { animation: pulse 1.5s infinite; }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0px rgba(26, 115, 232, 0.4); }
+            100% { box-shadow: 0 0 0 10px rgba(26, 115, 232, 0); }
+        }
+
+        /* Dice UI */
+        .dice-container {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 1px 2px 0 rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15);
+        }
+
+        .dice {
+            width: 80px;
+            height: 80px;
+            background: #fff;
+            border: 2px solid #dadce0;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 20px 0;
+            transition: transform 0.1s;
+        }
+        .dice.rolling { animation: shake 0.2s infinite; }
+        @keyframes shake {
+            0% { transform: translate(2px, 1px) rotate(0deg); }
+            50% { transform: translate(-1px, -2px) rotate(-1deg); }
+            100% { transform: translate(1px, 2px) rotate(1deg); }
+        }
+
+        .google-btn {
+            background: var(--google-blue);
+            color: white;
+            padding: 10px 24px;
+            border-radius: 24px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .google-btn:hover { background: #185abc; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+        .google-btn:disabled { background: #dadce0; cursor: not-allowed; }
+
+        .player-indicator {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .player-indicator.active { background: #e8f0fe; border-left: 4px solid var(--google-blue); }
+
+        .signature {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #70757a;
+            margin-top: 20px;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ludo-container">
+        <!-- Main Board -->
+        <div id="board" class="board">
+            <!-- Bases -->
+            <div class="base red-bg" style="grid-area: 1/1/7/7">
+                <div class="base-inner" id="base-red"></div>
+            </div>
+            <div class="base green-bg" style="grid-area: 1/10/7/16">
+                <div class="base-inner" id="base-green"></div>
+            </div>
+            <div class="base blue-bg" style="grid-area: 10/1/16/7">
+                <div class="base-inner" id="base-blue"></div>
+            </div>
+            <div class="base yellow-bg" style="grid-area: 10/10/16/16">
+                <div class="base-inner" id="base-yellow"></div>
+            </div>
+            
+            <!-- Center -->
+            <div class="center"></div>
+
+            <!-- Path Cells will be injected by JS -->
+        </div>
+
+        <!-- Sidebar -->
+        <div class="flex flex-col gap-4">
+            <div class="dice-container">
+                <h2 class="text-xl font-bold mb-4">Ludo Master</h2>
+                
+                <div id="turn-indicators" class="w-full mb-4">
+                    <div id="ind-red" class="player-indicator active">
+                        <div class="w-4 h-4 rounded-full red-bg"></div>
+                        <span>Red's Turn</span>
+                    </div>
+                    <div id="ind-green" class="player-indicator">
+                        <div class="w-4 h-4 rounded-full green-bg"></div>
+                        <span>Green's Turn</span>
+                    </div>
+                    <div id="ind-yellow" class="player-indicator">
+                        <div class="w-4 h-4 rounded-full yellow-bg"></div>
+                        <span>Yellow's Turn</span>
+                    </div>
+                    <div id="ind-blue" class="player-indicator">
+                        <div class="w-4 h-4 rounded-full blue-bg"></div>
+                        <span>Blue's Turn</span>
+                    </div>
+                </div>
+
+                <div id="dice" class="dice">?</div>
+                <button id="roll-btn" class="google-btn w-full">Roll Dice</button>
+                <p id="msg" class="mt-4 text-sm text-gray-500 text-center">Roll the dice to start!</p>
+            </div>
+
+            <div class="dice-container bg-gray-50">
+                <h3 class="text-xs font-bold uppercase text-gray-400 mb-2">Game Logs</h3>
+                <div id="logs" class="text-xs h-32 overflow-y-auto w-full space-y-1"></div>
+            </div>
+
+            <div class="signature">Created by CHARAN</div>
+        </div>
+    </div>
+
+    <script>
+        // Constants & Paths
+        const COLORS = ['red', 'green', 'yellow', 'blue'];
+        const SAFE_SPOTS = [1, 9, 14, 22, 27, 35, 40, 48];
+        
+        // Path logic for 15x15 grid
+        // This maps the 52 common path squares + home stretches
+        const PATHS = {
+            red: [
+                {r:7,c:2},{r:7,c:3},{r:7,c:4},{r:7,c:5},{r:7,c:6}, // Start stretch
+                {r:6,c:7},{r:5,c:7},{r:4,c:7},{r:3,c:7},{r:2,c:7},{r:1,c:7},
+                {r:1,c:8},{r:1,c:9}, // Top turn
+                {r:2,c:9},{r:3,c:9},{r:4,c:9},{r:5,c:9},{r:6,c:9},
+                {r:7,c:10},{r:7,c:11},{r:7,c:12},{r:7,c:13},{r:7,c:14},{r:7,c:15},
+                {r:8,c:15},{r:9,c:15}, // Right turn
+                {r:9,c:14},{r:9,c:13},{r:9,c:12},{r:9,c:11},{r:9,c:10},
+                {r:10,c:9},{r:11,c:9},{r:12,c:9},{r:13,c:9},{r:14,c:9},{r:15,c:9},
+                {r:15,c:8},{r:15,c:7}, // Bottom turn
+                {r:14,c:7},{r:13,c:7},{r:12,c:7},{r:11,c:7},{r:10,c:7},
+                {r:9,c:6},{r:9,c:5},{r:9,c:4},{r:9,c:3},{r:9,c:2},{r:9,c:1},
+                {r:8,c:1},{r:8,c:2}, // Home stretch start
+                {r:8,c:3},{r:8,c:4},{r:8,c:5},{r:8,c:6},{r:8,c:7} // Finish
+            ]
+        };
+
+        // Generate paths for other colors by shifting the red path
+        const baseIndex = { red: 0, green: 13, yellow: 26, blue: 39 };
+        COLORS.forEach(color => {
+            if (color === 'red') return;
+            const shifted = [];
+            // Common path
+            for(let i=0; i<52; i++) {
+                const idx = (i + baseIndex[color]) % 52;
+                shifted.push(PATHS.red[idx]);
+            }
+            // Add unique home stretch for this color
+            // Logic: we adjust the coordinates based on rotation
+            const stretch = [];
+            if(color === 'green') for(let i=2; i<=7; i++) stretch.push({r:i, c:8});
+            if(color === 'yellow') for(let i=14; i>=9; i--) stretch.push({r:8, c:i});
+            if(color === 'blue') for(let i=14; i>=9; i--) stretch.push({r:i, c:8});
+            
+            PATHS[color] = shifted.concat(stretch);
+        });
+
+        // Game State
+        let state = {
+            turn: 0,
+            diceValue: 0,
+            canRoll: true,
+            pieces: {
+                red: [-1, -1, -1, -1],
+                green: [-1, -1, -1, -1],
+                yellow: [-1, -1, -1, -1],
+                blue: [-1, -1, -1, -1]
+            }
+        };
+
+        function initBoard() {
+            const board = document.getElementById('board');
+            // Create the path cells (only the ones that aren't bases or center)
+            for(let r=1; r<=15; r++) {
+                for(let c=1; c<=15; c++) {
+                    if((r<7 && c<7) || (r>9 && c<7) || (r<7 && c>9) || (r>9 && c>9) || (r>=7 && r<=9 && c>=7 && c<=9)) continue;
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.id = `cell-${r}-${c}`;
+                    cell.style.gridArea = `${r}/${c}`;
+                    
+                    // Mark safe spots/colored paths
+                    if(r===8 && c<7) cell.classList.add('red-bg', 'opacity-20');
+                    if(r===8 && c>9) cell.classList.add('yellow-bg', 'opacity-20');
+                    if(c===8 && r<7) cell.classList.add('green-bg', 'opacity-20');
+                    if(c===8 && r>9) cell.classList.add('blue-bg', 'opacity-20');
+                    
+                    board.appendChild(cell);
+                }
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            // Clear existing pieces
+            document.querySelectorAll('.piece').forEach(p => p.remove());
+            document.querySelectorAll('.base-inner').forEach(b => b.innerHTML = '');
+
+            COLORS.forEach(color => {
+                state.pieces[color].forEach((pos, i) => {
+                    const p = document.createElement('div');
+                    p.className = `piece ${color}-bg`;
+                    if(COLORS[state.turn] === color && !state.canRoll) p.classList.add('active-player');
+                    p.onclick = () => movePiece(color, i);
+
+                    if(pos === -1) {
+                        document.getElementById(`base-${color}`).appendChild(p);
+                    } else if(pos === 57) {
+                        // Winner circle
+                    } else {
+                        const coords = PATHS[color][pos];
+                        const cell = document.getElementById(`cell-${coords.r}-${coords.c}`);
+                        if(cell) cell.appendChild(p);
+                    }
+                });
+
+                // Update turn indicators
+                const ind = document.getElementById(`ind-${color}`);
+                ind.classList.toggle('active', COLORS[state.turn] === color);
+            });
+        }
+
+        async function rollDice() {
+            if(!state.canRoll) return;
+            state.canRoll = false;
+            
+            const diceEl = document.getElementById('dice');
+            const btn = document.getElementById('roll-btn');
+            const msg = document.getElementById('msg');
+            
+            diceEl.classList.add('rolling');
+            btn.disabled = true;
+
+            await new Promise(r => setTimeout(r, 600));
+            
+            state.diceValue = Math.floor(Math.random() * 6) + 1;
+            diceEl.classList.remove('rolling');
+            diceEl.innerText = state.diceValue;
+            
+            const color = COLORS[state.turn];
+            const hasMoves = checkPossibleMoves(color);
+
+            if(!hasMoves) {
+                log(`${color.toUpperCase()} has no possible moves.`);
+                msg.innerText = "No moves possible. Next player!";
+                await new Promise(r => setTimeout(r, 1000));
+                nextTurn();
+            } else {
+                msg.innerText = "Select a piece to move";
+                updateUI();
+            }
+        }
+
+        function checkPossibleMoves(color) {
+            return state.pieces[color].some((pos, i) => {
+                if(pos === -1 && state.diceValue === 6) return true;
+                if(pos >= 0 && pos + state.diceValue <= 57) return true;
+                return false;
+            });
+        }
+
+        function movePiece(color, pieceIdx) {
+            if(COLORS[state.turn] !== color || state.canRoll) return;
+            
+            let currentPos = state.pieces[color][pieceIdx];
+            
+            // Logic for moving out of base
+            if(currentPos === -1) {
+                if(state.diceValue === 6) {
+                    state.pieces[color][pieceIdx] = 0;
+                    log(`${color} moved a piece out!`);
+                    finishMove(true); // Bonus turn for 6
+                } else {
+                    return; // Can't move
+                }
+            } else {
+                // Move on path
+                if(currentPos + state.diceValue <= 57) {
+                    state.pieces[color][pieceIdx] += state.diceValue;
+                    
+                    // Check for captures
+                    checkCapture(color, state.pieces[color][pieceIdx]);
+                    
+                    finishMove(state.diceValue === 6);
+                }
+            }
+        }
+
+        function checkCapture(moverColor, pos) {
+            // Only capture on common path (0-51)
+            if(pos > 51) return;
+            
+            const targetCoords = PATHS[moverColor][pos];
+            // Safe spots check
+            const isSafe = SAFE_SPOTS.some(s => {
+                const sc = PATHS[moverColor][s];
+                return sc.r === targetCoords.r && sc.c === targetCoords.c;
+            });
+
+            if(isSafe) return;
+
+            COLORS.forEach(color => {
+                if(color === moverColor) return;
+                state.pieces[color].forEach((otherPos, i) => {
+                    if(otherPos === -1 || otherPos > 51) return;
+                    const otherCoords = PATHS[color][otherPos];
+                    if(otherCoords.r === targetCoords.r && otherCoords.c === targetCoords.c) {
+                        state.pieces[color][i] = -1; // Send home
+                        log(`${moverColor} captured ${color}!`);
+                    }
+                });
+            });
+        }
+
+        function finishMove(bonus) {
+            updateUI();
+            if(bonus) {
+                state.canRoll = true;
+                document.getElementById('roll-btn').disabled = false;
+                document.getElementById('msg').innerText = "Bonus turn! Roll again.";
+            } else {
+                nextTurn();
+            }
+        }
+
+        function nextTurn() {
+            state.turn = (state.turn + 1) % 4;
+            state.canRoll = true;
+            state.diceValue = 0;
+            document.getElementById('dice').innerText = "?";
+            document.getElementById('roll-btn').disabled = false;
+            document.getElementById('msg').innerText = "Your turn! Roll the dice.";
+            updateUI();
+        }
+
+        function log(text) {
+            const l = document.getElementById('logs');
+            const div = document.createElement('div');
+            div.innerText = `> ${text}`;
+            l.prepend(div);
+        }
+
+        document.getElementById('roll-btn').onclick = rollDice;
+        
+        window.onload = initBoard;
+    </script>
+</body>
+</html>
